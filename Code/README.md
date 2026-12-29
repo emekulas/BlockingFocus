@@ -1,7 +1,7 @@
 # yeni_cihaz — SKAPP starter scaffold
 
 Self-contained ESP-IDF project that boots the SKAPP Library baseline
-(`sk_core` + `sk_api`). Use as the zero point for any new SmartKraft
+(`sk_core` + `sk_api`). Use as the zero point for any new RE\*maker
 device firmware. Drop this folder anywhere — no external dependencies
 on the SKAPP repo.
 
