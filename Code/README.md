@@ -1,80 +1,46 @@
-# yeni_cihaz — SKAPP starter scaffold
+# BlockingFocus firmware
 
-Self-contained ESP-IDF project that boots the SKAPP Library baseline
-(`sk_core` + `sk_api`). Use as the zero point for any new RE\*maker
-device firmware. Drop this folder anywhere — no external dependencies
-on the SKAPP repo.
-
-## Layout
-
-```
-yeni_cihaz/
-├── CMakeLists.txt          project-level (calls idf project.cmake)
-├── sdkconfig.defaults      partition table, flash size, log level, etc.
-├── main/
-│   ├── CMakeLists.txt      registers main.c, requires sk_core + sk_api
-│   └── main.c              Faz 0 starter — fill EDIT blocks at top
-└── components/
-    ├── sk_core/            mandatory — USB CLI, BLE, WiFi, mDNS, TCP,
-    │                       auth, button/LED, OTA, identity, errors,
-    │                       event bus, capabilities
-    └── sk_api/             optional — outbound HTTP (IFTTT, generic,
-                            webhook_post; POST/GET/PUT/DELETE)
-```
-
-## How to start a fresh device project
-
-1. Copy this `yeni_cihaz/` folder to its final location and rename it
-   to your device name (e.g. `my_device/`).
-2. In the new folder, edit `CMakeLists.txt` → change `project(yeni_cihaz)`
-   to `project(<your_device>)` (snake_case).
-3. Open `main/main.c` and fill in the EDIT blocks at the top:
-   - `SK_DEVICE_TYPE_PREFIX` — 2-char uppercase code (e.g. `"FC"`)
-   - `SK_HW_REV` — `'A'` for first PCB
-   - `SK_FW_VERSION` — semver string
-   - `SK_BUTTON_GPIO` — control button pin (default 9 = ESP32-C6 boot)
-   - `SK_TCP_PORT` — NDJSON TCP port (default 8080)
-   - Toggle `SK_API_ENABLE` / `SK_OTA_ENABLE` as needed.
-4. Add device-specific code below the `Device-specific code lives below`
-   marker in `main.c` (sensors, timers, custom CLI commands, etc.).
-5. If you don't need outbound HTTP: remove `sk_api` from
-   `main/CMakeLists.txt` `PRIV_REQUIRES`, delete `components/sk_api/`,
-   and drop the `#include "sk_api.h"` + `sk_api_init()` call in main.c.
+ESP-IDF project for the Seeed Studio XIAO ESP32-C6. What the device does is described in the [main README](../README.md).
 
 ## Build
 
+Requires [ESP-IDF 5.5.2](https://docs.espressif.com/projects/esp-idf/en/v5.5.2/esp32c6/get-started/index.html).
+
 ```bash
-cd yeni_cihaz
-idf.py set-target esp32c6
+cd Code
 idf.py build
 idf.py -p <PORT> flash monitor
 ```
 
-`<PORT>` is `COM3` (or similar) on Windows, `/dev/ttyUSB0` on Linux,
-`/dev/cu.usbmodem*` on macOS.
+`<PORT>` is `/dev/cu.usbmodem*` on macOS, `/dev/ttyACM0` on Linux and `COM3` or similar on Windows. On Windows, `bf_build.bat` does the same; set the ESP-IDF path at the top of the file first.
 
-## First-boot smoke test
+The serial monitor is also the command line of the device. Type `help` to list the commands.
 
-Open the serial monitor at 115200 8N1. You should see:
+## Layout
 
 ```
-sk> help
+main/main.c              start-up order, device name, version, update address
+components/
+  bf_timer_engine/       countdown states; side-to-minutes table
+  bf_face_detector/      which side of the cube is up
+  bf_lis3dsh/            motion sensor driver
+  bf_display/            OLED driver
+  bf_ui/                 screens
+  bf_vibration/          vibration motor
+  bf_battery/            battery level and charging state
+  bf_power/              screen off and power saving
+  bf_secure_store/       encrypted storage
+  bf_pins/               pin assignments
+  sk_core/               shared base: USB, Bluetooth, WiFi, pairing, updates
+  sk_api/                outgoing web requests
+partitions.csv           flash layout, two firmware slots
+ota/                     firmware file and manifest for updates
 ```
 
-Type `help`, `device.capabilities`, `id` to verify sk_core is alive.
-Press the control button briefly to start BLE advertising; scan from a
-phone (e.g. nRF Connect) to confirm the device appears.
+To change the countdown times, edit `s_face_duration_sec` in `components/bf_timer_engine/src/bf_timer_engine.c`.
 
-## Updating the SKAPP Library
+## Release
 
-The vendored `components/sk_core/` and `components/sk_api/` are a
-point-in-time copy. To pull a newer version:
-
-```bash
-# from the source SKAPP repo
-cp -r /path/to/SKAPP/esp32/skapp-library/sk_core components/sk_core
-cp -r /path/to/SKAPP/esp32/skapp-library/sk_api  components/sk_api
-```
-
-Then re-build. Long-term: switch to git submodule or the Espressif
-Component Registry once the library API is stable.
+1. Set the same version in `version.txt`, in `SK_FW_VERSION` (`main/main.c`) and in `ota/manifest.json`.
+2. Build, then copy `build/blocking_focus.bin` to `ota/` and write its SHA-256 into `manifest.json`.
+3. Attach `blocking_focus.bin` and `manifest.json` to a GitHub release. The device reads both from the latest release.
